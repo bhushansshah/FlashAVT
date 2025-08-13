@@ -6,12 +6,12 @@ results_root=results
 exp_id=demo
 
 ######## data paths
-train_path=data/highlight_train_release.jsonl
-eval_path=data/highlight_val_release.jsonl
+train_path=datasets/QVHighlight/annotations/highlight_train_release.jsonl
+eval_path=datasets/QVHighlight/annotations/highlight_val_release.jsonl
 eval_split_name=val
 
 ######## setup video+text features
-feat_root=/home/caozhuo/data_ssd/qvhighlight_ori/features
+feat_root=datasets/QVHighlight/features
 
 # video features
 v_feat_dim=0

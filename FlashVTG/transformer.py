@@ -59,7 +59,7 @@ class Transformer(nn.Module):
 
         # Adaptive Cross-Attention
         t2v_encoder_layer = T2V_TransformerEncoderLayer(d_model, nhead, dim_feedforward,
-                                                dropout, activation, normalize_before, self.args.num_dummies)
+                                                dropout, activation, normalize_before, self.args.num_dummies) 
         encoder_norm = nn.LayerNorm(d_model) if normalize_before else None
         self.t2v_encoder = TransformerCATEEncoder(t2v_encoder_layer, args.t2v_layers, encoder_norm)
 
@@ -380,13 +380,13 @@ def _get_clones(module, N):
 
 def build_transformer(args):
     return Transformer(
-        d_model=args.hidden_dim,
-        dropout=args.dropout,
-        nhead=args.nheads,
-        dim_feedforward=args.dim_feedforward,
-        num_encoder_layers=args.enc_layers,
-        normalize_before=args.pre_norm,
-        activation='prelu',
+        d_model=args.hidden_dim, # default 256
+        dropout=args.dropout, # default 0.1
+        nhead=args.nheads, # default 8
+        dim_feedforward=args.dim_feedforward, # default 1024
+        num_encoder_layers=args.enc_layers, # default 3
+        normalize_before=args.pre_norm, # default False
+        activation='prelu', # default prelu
         args=args
     )
 

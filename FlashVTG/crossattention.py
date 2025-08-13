@@ -99,7 +99,7 @@ class MultiheadAttention(Module):
 
         vdim = vdim if vdim is not None else embed_dim
         self.out_proj = Linear(vdim , vdim)
-
+        #TODO: Initialize the following parameters
         self.in_proj_bias = None
         self.in_proj_weight = None
         self.bias_k = self.bias_v = None
@@ -121,9 +121,17 @@ class MultiheadAttention(Module):
 
         super(MultiheadAttention, self).__setstate__(state)
 
-    def forward(self, query, key, value, key_padding_mask=None,
-                need_weights=True, attn_mask=None, dummy=True):
-        # type: (Tensor, Tensor, Tensor, Optional[Tensor], bool, Optional[Tensor]) -> Tuple[Tensor, Optional[Tensor]]
+    
+    def forward(
+        self,
+        query: Tensor,
+        key: Tensor,
+        value: Tensor,
+        key_padding_mask: Optional[Tensor] = None,
+        need_weights: bool = True,
+        attn_mask: Optional[Tensor] = None,
+        dummy: bool = True
+    ) -> Tuple[Tensor, Optional[Tensor]]:
         r"""
     Args:
         query, key, value: map a query and a set of key-value pairs to an output.
