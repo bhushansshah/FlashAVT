@@ -1,0 +1,22 @@
+bash FlashVTG/scripts/inference.sh data/MR.py /Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip/model_best.ckpt 'val'
+
+python inference_video.py --video_path /Users/bhushanshah/Documents/FlashAVT/examples/RoripwjYFp8_60.0_210.0.mp4 --query Chef makes pizza and cuts it up. --model_path /Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip
+
+
+PYTHONPATH=$PYTHONPATH:. python FlashVTG/inference_video.py \
+--video_path "./examples/RoripwjYFp8_60.0_210.0.mp4" \
+--query "Chefs makes pizza and cuts it up." \
+--model_path "/Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip"
+
+PYTHONPATH=$PYTHONPATH:. python FlashVTG/inference_video.py \
+--video_path ./examples/RoripwjYFp8_60.0_210.0.mp4 \ 
+--model_path /Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip
+
+PYTHONPATH=$PYTHONPATH:. python FlashVTG/inference_video.py \
+data/MR.py \
+--resume /Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip/model_best.ckpt
+
+#final working command
+PYTHONPATH=$PYTHONPATH:. python FlashVTG/inference_video.py \
+data/MR.py \
+--resume /Users/bhushanshah/Documents/FlashAVT/results/QVHightlights_SF+Clip/model_best.ckpt

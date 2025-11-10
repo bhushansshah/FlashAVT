@@ -1,2 +1,9 @@
 /results
+.DS_Store
 /.vscode
+venv
+.python-version
+__pycache__
+examples
+dataset
+QVHightlights_SF+Clip.zip
