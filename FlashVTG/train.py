@@ -380,10 +380,12 @@ def start_training():
         data_ratio=opt.data_ratio,
         normalize_v=not opt.no_norm_vfeat,
         normalize_t=not opt.no_norm_tfeat,
+        normalize_a=not opt.no_norm_afeat,
         clip_len=opt.clip_length,
         max_windows=opt.max_windows,
         span_loss_type=opt.span_loss_type,
         txt_drop_ratio=opt.txt_drop_ratio,
+        aud_drop_ratio=opt.aud_drop_ratio,
         dset_domain=opt.dset_domain,
     )
     dataset_config["data_path"] = opt.train_path

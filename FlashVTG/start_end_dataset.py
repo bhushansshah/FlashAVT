@@ -69,9 +69,9 @@ class StartEndDataset(Dataset):
 
     def __init__(self, dset_name, data_path, v_feat_dirs, q_feat_dir, a_feat_dir,
                  q_feat_type="last_hidden_state",
-                 max_q_l=32, max_v_l=75, max_a_l=75, ctx_mode="video",
-                 normalize_v=True, normalize_t=True, load_labels=True,
-                 clip_len=2, max_windows=5, span_loss_type="l1", txt_drop_ratio=0,
+                 max_q_l=32, max_v_l=75, max_a_l=75, data_ratio=1.0, ctx_mode="video",
+                 normalize_v=True, normalize_t=True, normalize_a=True, load_labels=True,
+                 clip_len=2, max_windows=5, span_loss_type="l1", txt_drop_ratio=0, aud_drop_ratio=0,
                  dset_domain=None):
         self.dset_name = dset_name
         self.data_path = data_path
@@ -95,13 +95,16 @@ class StartEndDataset(Dataset):
         self.use_video = "video" in ctx_mode
         self.normalize_t = normalize_t
         self.normalize_v = normalize_v
+        self.normalize_a = normalize_a
         self.load_labels = load_labels
         self.clip_len = clip_len
         self.max_windows = max_windows  # maximum number of windows to use as labels
         self.span_loss_type = span_loss_type
         self.txt_drop_ratio = txt_drop_ratio
+        self.aud_drop_ratio = aud_drop_ratio
         if "val" in data_path or "test" in data_path:
             assert txt_drop_ratio == 0
+            assert aud_drop_ratio == 0
 
         # checks
         assert q_feat_type in self.Q_FEAT_TYPES
@@ -174,6 +177,8 @@ class StartEndDataset(Dataset):
             ctx_l = len(model_inputs["video_feat"])
         else:
             ctx_l = self.max_v_l
+        
+        model_inputs["a_feat"] = self._get_audio_feat_by_vid(meta["vid"])  # (La, Da)
 
         if self.use_tef:
             tef_st = torch.arange(0, ctx_l, 1.0) / ctx_l
@@ -450,12 +455,40 @@ class StartEndDataset(Dataset):
                 if self.txt_drop_ratio > 0:
                     q_feat = self.random_drop_rows(q_feat)
         return torch.from_numpy(q_feat)  # (D, ) or (Lq, D)
+    
+    def _get_audio_feat_by_vid(self, vid):
+        if self.dset_name == 'tvsum':
+            raise NotImplementedError
+        # youtube-hl
+        elif self.dset_name == 'youtube_uni':
+            raise NotImplementedError
+        
+        elif self.dset_name in ['tacos', 'nlq']:
+            raise NotImplementedError
+        else:
+            try:
+                # QVhighlight dataset
+                a_feat_path = join(self.a_feat_dir, f"{vid}.npy")
+                a_feat = np.load(a_feat_path).astype(np.float32)
+                if self.normalize_a:
+                    a_feat = l2_normalize_np_array(a_feat)
+                if self.aud_drop_ratio > 0:
+                    a_feat = self.random_drop_rows(a_feat)
+            except:
+                a_feat_path = join(self.a_feat_dir, f"{vid}.pt")
+                a_feat = torch.load(a_feat_path).float().numpy()
+                if self.normalize_a:
+                    a_feat = l2_normalize_np_array(a_feat)
+                if self.aud_drop_ratio > 0:
+                    a_feat = self.random_drop_rows(a_feat)
+        return torch.from_numpy(a_feat)  # (D, ) or (Lq, D)
 
     def random_drop_rows(self, embeddings):
         """randomly mask num_drop rows in embeddings to be zero.
         Args:
             embeddings: np.ndarray (L, D)
         """
+        # TODO: make sure to use the drop ratio according to the type of embeddings - text / audio
         num_drop_rows = round(len(embeddings) * self.txt_drop_ratio)
         if num_drop_rows > 0:
             row_indices = np.random.choice(

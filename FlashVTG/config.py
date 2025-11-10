@@ -80,6 +80,7 @@ class BaseOptions(object):
                             help="Evaluating during training, for Dev set. If None, will only do training, ")
         parser.add_argument("--no_norm_vfeat", action="store_true", help="Do not do normalize video feat")
         parser.add_argument("--no_norm_tfeat", action="store_true", help="Do not do normalize text feat")
+        parser.add_argument("--no_norm_afeat", action="store_true", help="Do not do normalize audio feat")
         parser.add_argument("--v_feat_dirs", type=str, nargs="+",
                             help="video feature dirs. If more than one, will concat their features. "
                                  "Note that sub ctx features are also accepted here.")
@@ -119,6 +120,8 @@ class BaseOptions(object):
                             help="Dropout applied in the transformer")
         parser.add_argument("--txt_drop_ratio", default=0, type=float,
                             help="drop txt_drop_ratio tokens from text input. 0.1=10%")
+        parser.add_argument("--aud_drop_ratio", default=0, type=float,
+                            help="drop aud_drop_ratio tokens from audio input. 0.1=10%")
         parser.add_argument("--use_txt_pos", action="store_true", help="use position_embedding for text as well.")
         parser.add_argument('--nheads', default=8, type=int,
                             help="Number of attention heads inside the transformer's attentions")
