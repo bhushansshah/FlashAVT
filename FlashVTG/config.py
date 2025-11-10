@@ -38,7 +38,7 @@ class BaseOptions(object):
         parser.add_argument("--results_root", type=str, default="results")
         parser.add_argument("--exp_id", type=str, default=None, help="id of this run, required at training")
         parser.add_argument("--seed", type=int, default=2024, help="random seed")
-        parser.add_argument("--device", type=int, default=0, help="0 cuda, -1 cpu")
+        parser.add_argument("--device", type=int, default=-1, help="0 cuda, -1 cpu")
         parser.add_argument("--num_workers", type=int, default=0,
                             help="num subprocesses used to load the data, 0: use main process")
         parser.add_argument("--no_pin_memory", action="store_true",
@@ -71,6 +71,7 @@ class BaseOptions(object):
         # Data config
         parser.add_argument("--max_q_l", type=int, default=-1)
         parser.add_argument("--max_v_l", type=int, default=-1)
+        parser.add_argument("--max_a_l", type=int, default=-1)
         parser.add_argument("--clip_length", type=float, default=2)
         parser.add_argument("--max_windows", type=int, default=5)
 

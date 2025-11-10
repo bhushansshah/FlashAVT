@@ -2,6 +2,7 @@ dset_name=hl
 ctx_mode=video_tef
 v_feat_types=clip_slowfast
 t_feat_type=clip
+a_feat_type=pann
 results_root=results
 exp_id=demo
 
@@ -11,7 +12,7 @@ eval_path=data/highlight_val_release.jsonl
 eval_split_name=val
 
 ######## setup video+text features
-feat_root=/home/caozhuo/data_ssd/qvhighlight_ori/features
+feat_root=/Users/bhushanshah/Documents/FlashAVT/dataset/qvhighlight
 
 # video features
 v_feat_dim=0
@@ -32,6 +33,12 @@ if [[ ${t_feat_type} == "clip" ]]; then
 else
   echo "Wrong arg for t_feat_type."
   exit 1
+fi
+
+#audio features
+if [[ ${a_feat_type} == "pann" ]]; then
+  a_feat_dir=${feat_root}/pann_features/
+  a_feat_dim=2048
 fi
 
 #### training
@@ -67,6 +74,8 @@ data/MR.py \
 --v_feat_dim ${v_feat_dim} \
 --t_feat_dir ${t_feat_dir} \
 --t_feat_dim ${t_feat_dim} \
+--a_feat_dir ${a_feat_dir} \
+--a_feat_dim ${a_feat_dim} \
 --enc_layers ${enc_layers} \
 --results_root ${results_root} \
 --bsz ${bsz} \
@@ -75,6 +84,7 @@ data/MR.py \
 --dummy_layers ${dummy_layers} \
 --max_v_l ${max_v_l} \
 --max_q_l ${max_q_l} \
+--max_a_l ${max_v_l} \
 --n_epoch 150 \
 --lr_drop 400 \
 --eval_epoch ${eval_epoch} \

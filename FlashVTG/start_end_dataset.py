@@ -67,9 +67,9 @@ class StartEndDataset(Dataset):
     }
     """
 
-    def __init__(self, dset_name, data_path, v_feat_dirs, q_feat_dir,
+    def __init__(self, dset_name, data_path, v_feat_dirs, q_feat_dir, a_feat_dir,
                  q_feat_type="last_hidden_state",
-                 max_q_l=32, max_v_l=75, data_ratio=1.0, ctx_mode="video",
+                 max_q_l=32, max_v_l=75, max_a_l=75, ctx_mode="video",
                  normalize_v=True, normalize_t=True, load_labels=True,
                  clip_len=2, max_windows=5, span_loss_type="l1", txt_drop_ratio=0,
                  dset_domain=None):
@@ -80,12 +80,16 @@ class StartEndDataset(Dataset):
             if isinstance(v_feat_dirs, list) else [v_feat_dirs]
         self.q_feat_dir = q_feat_dir
         self.q_feat_type = q_feat_type
+        self.a_feat_dir = a_feat_dir
         if max_v_l == -1:
             max_v_l = 100000000
         if max_q_l == -1:
             max_q_l = 100
+        if max_a_l == -1:
+            max_a_l = 100000000
         self.max_q_l = max_q_l
         self.max_v_l = max_v_l
+        self.max_a_l = max_a_l
         self.ctx_mode = ctx_mode
         self.use_tef = "tef" in ctx_mode
         self.use_video = "video" in ctx_mode
