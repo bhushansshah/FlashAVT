@@ -571,7 +571,7 @@ class StartEndDataset(Dataset):
 def start_end_collate(batch):
     # batch_meta = [e["meta"] for e in batch]  # seems no need to collate ?
     batch_meta = [e[0] for e in batch]  # seems no need to collate ?
-
+    print("batch")
     model_inputs_keys = batch[0][1].keys()
     batched_data = dict()
     for k in model_inputs_keys:
@@ -593,6 +593,8 @@ def start_end_collate(batch):
             continue
         batched_data[k] = pad_sequences_1d(
             [e[1][k] for e in batch], dtype=torch.float32, fixed_length=None)
+        if k == "a_feat":
+            print("batched a_feat shape:", batched_data[k][0].shape)
     return batch_meta, batched_data
 
 
@@ -602,6 +604,8 @@ def prepare_batch_inputs(batched_model_inputs, device, non_blocking=False):
         src_txt_mask=batched_model_inputs["query_feat"][1].to(device, non_blocking=non_blocking),
         src_vid=batched_model_inputs["video_feat"][0].to(device, non_blocking=non_blocking),
         src_vid_mask=batched_model_inputs["video_feat"][1].to(device, non_blocking=non_blocking),
+        src_aud=batched_model_inputs["a_feat"][0].to(device, non_blocking=non_blocking),
+        src_aud_mask=batched_model_inputs["a_feat"][1].to(device, non_blocking=non_blocking),
         vid=batched_model_inputs["vid"],
         qid=batched_model_inputs["qid"],
     )

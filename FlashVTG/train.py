@@ -134,11 +134,11 @@ def train(model, criterion, optimizer, lr_scheduler, train_dataset, val_dataset,
     )
     
     for epoch_i in trange(start_epoch, opt.n_epoch, desc="Epoch"):
-        if epoch_i > -1:
-            losses, iteration = train_epoch(
-                model, criterion, train_loader, optimizer, opt, epoch_i, tb_writer
-            )
-            lr_scheduler.step(losses)
+        # if epoch_i > -1:
+            # losses, iteration = train_epoch(
+        #         model, criterion, train_loader, optimizer, opt, epoch_i, tb_writer
+        #     )
+        #     lr_scheduler.step(losses)
         eval_epoch_interval = opt.eval_epoch
 
         if opt.eval_path is not None and (epoch_i + 1) % eval_epoch_interval == 0:

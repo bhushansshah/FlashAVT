@@ -108,6 +108,8 @@ class BaseOptions(object):
                             help="Number of encoding layers in the transformer")
         parser.add_argument('--t2v_layers', default=2, type=int,
                             help="Number of ACA layers in the transformer")
+        parser.add_argument('--a2v_layers', default=2, type=int,
+                            help="Number of audio layers in the transformer")
         parser.add_argument('--dummy_layers', default=2, type=int,
                             help="Number of encoding layers in the transformer")
         parser.add_argument('--dim_feedforward', default=1024, type=int,

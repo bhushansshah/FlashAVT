@@ -51,6 +51,7 @@ eval_bsz=1
 
 enc_layers=3
 t2v_layers=6
+a2v_layers=3
 dummy_layers=2
 num_dummies=40
 kernel_size=5

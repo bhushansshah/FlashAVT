@@ -73,7 +73,7 @@ class ConfidenceScorer(nn.Module):
 class FlashVTG(nn.Module):
     """ FlashVTG. """
 
-    def __init__(self, transformer, position_embed, txt_position_embed, n_input_proj, input_dropout, txt_dim, vid_dim, aud_dim=0, use_txt_pos=False,
+    def __init__(self, transformer, position_embed, txt_position_embed, n_input_proj, input_dropout, txt_dim, vid_dim, aud_dim, use_txt_pos=False,
                 strides=(1, 2, 4, 8),
                 buffer_size=2048,
                 max_num_moment=50,
@@ -104,13 +104,19 @@ class FlashVTG(nn.Module):
             LinearLayer(hidden_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[2])
         ][:n_input_proj])
         self.input_vid_proj = nn.Sequential(*[
-            LinearLayer(vid_dim + aud_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[0]),
+            LinearLayer(vid_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[0]),
+            LinearLayer(hidden_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[1]),
+            LinearLayer(hidden_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[2])
+        ][:n_input_proj])
+        self.input_aud_proj = nn.Sequential(*[
+            LinearLayer(aud_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[0]),
             LinearLayer(hidden_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[1]),
             LinearLayer(hidden_dim, hidden_dim, layer_norm=True, dropout=input_dropout, relu=relu_args[2])
         ][:n_input_proj])
 
         # set up dummy token
-        self.token_type_embeddings = nn.Embedding(2, hidden_dim)
+        self.token_type_embeddings = nn.Embedding(3, hidden_dim)
+        # add audio type embedding if audio is used
         self.token_type_embeddings.apply(init_weights)
         self.use_txt_pos = use_txt_pos
         self.dummy_rep_token = torch.nn.Parameter(torch.randn(args.num_dummies, hidden_dim))
@@ -135,7 +141,7 @@ class FlashVTG(nn.Module):
         self.x = nn.Parameter(torch.tensor(0.5))
 
 
-    def forward(self, src_txt, src_txt_mask, src_vid, src_vid_mask, vid, qid, targets=None):
+    def forward(self, src_txt, src_txt_mask, src_vid, src_vid_mask, src_aud, src_aud_mask, vid, qid, targets=None):
         if vid is not None:
             _count = [v.count('_') for v in vid]
             if self.args.dset_name == 'hl':
@@ -147,11 +153,14 @@ class FlashVTG(nn.Module):
         # Project inputs to the same hidden dimension
         src_vid = self.input_vid_proj(src_vid)
         src_txt = self.input_txt_proj(src_txt)
+        src_aud = self.input_aud_proj(src_aud)
         # Add type embeddings
         src_vid = src_vid + self.token_type_embeddings(torch.full_like(src_vid_mask.long(), 1))
         src_txt = src_txt + self.token_type_embeddings(torch.zeros_like(src_txt_mask.long()))
+        src_aud = src_aud + self.token_type_embeddings(torch.full_like(src_aud_mask.long(), 2))
         # Add position embeddings
         pos_vid = self.position_embed(src_vid, src_vid_mask)
+        pos_aud = self.position_embed(src_aud, src_aud_mask)
         pos_txt = self.txt_position_embed(src_txt) if self.use_txt_pos else torch.zeros_like(src_txt)
 
         # Insert dummy token in front of txt 
@@ -175,12 +184,11 @@ class FlashVTG(nn.Module):
         mask_txt_dummy = torch.tensor([[True] * self.args.num_dummies]).to(src_txt_mask.device).repeat(src_txt_mask.shape[0], 1)
         src_txt_mask_dummy = torch.cat([mask_txt_dummy, src_txt_mask], dim=1)
 
-        src = torch.cat([src_vid, src_txt_dummy], dim=1)  # (bsz, L_vid+L_txt, d)
-        mask = torch.cat([src_vid_mask, src_txt_mask_dummy], dim=1).bool()  # (bsz, L_vid+L_txt)
-        pos = torch.cat([pos_vid, pos_txt_dummy], dim=1)
+        src = torch.cat([src_vid, src_txt_dummy, src_aud], dim=1)  # (bsz, L_vid+L_txt+L_aud, d)
+        mask = torch.cat([src_vid_mask, src_txt_mask_dummy, src_aud_mask], dim=1).bool()  # (bsz, L_vid+L_txt+L_aud)
+        pos = torch.cat([pos_vid, pos_txt_dummy, pos_aud], dim=1)
 
         video_length = src_vid.shape[1]
-
         video_emb, video_msk, pos_embed, attn_weights, saliency_scores = self.transformer(src, ~mask, pos, video_length=video_length, saliency_proj1=self.saliency_proj1, saliency_proj2=self.saliency_proj2)
 
         video_emb = video_emb.permute(1, 0, 2)  # (L, batch_size, d) -> (batch_size, L, d)
@@ -212,6 +220,10 @@ class FlashVTG(nn.Module):
             bs, t = src_vid.shape[0], src_vid.shape[1]
             output = dict(_avg_factor=bs)
             output["saliency_scores"] = saliency_scores
+            print("SHAPE OF ATTN WEIGHTS: ", attn_weights.shape)
+            print("SHAPE OF SRC TXT MASK: ", src_txt_mask.shape)
+            print("ATTN WEIGHTS: ", attn_weights[:,:,self.args.num_dummies:].shape)
+            print("SRC TXT MASK EXPANDED: ", (src_txt_mask.unsqueeze(1).repeat(1, video_length, 1)).shape)
             output["t2vattnvalues"] = (attn_weights[:,:,self.args.num_dummies:] * (src_txt_mask.unsqueeze(1).repeat(1, video_length, 1))).sum(2)
             output["t2vattnvalues"] = torch.clamp(output["t2vattnvalues"], 0, 1)
 
@@ -274,8 +286,8 @@ class FlashVTG(nn.Module):
 
                 src_txt_dummy_neg = torch.cat([src_txt_dummy[1:], src_txt_dummy[0:1]], dim=0)
                 src_txt_mask_dummy_neg = torch.cat([src_txt_mask_dummy[1:], src_txt_mask_dummy[0:1]], dim=0)
-                src_dummy_neg = torch.cat([src_vid, src_txt_dummy_neg], dim=1)
-                mask_dummy_neg = torch.cat([src_vid_mask, src_txt_mask_dummy_neg], dim=1).bool()
+                src_dummy_neg = torch.cat([src_vid, src_txt_dummy_neg, src_aud], dim=1)
+                mask_dummy_neg = torch.cat([src_vid_mask, src_txt_mask_dummy_neg, src_aud_mask], dim=1).bool()
                 pos_neg = pos.clone() 
 
                 mask_dummy_neg = mask_dummy_neg[real_neg_mask] 
@@ -801,6 +813,7 @@ def build_model1(args):
         txt_position_embedding,
         txt_dim=args.t_feat_dim,
         vid_dim=args.v_feat_dim,
+        aud_dim=args.a_feat_dim,
         input_dropout=args.input_dropout,
         n_input_proj=args.n_input_proj,
         strides=args.cfg.model.strides,

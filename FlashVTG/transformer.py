@@ -60,8 +60,11 @@ class Transformer(nn.Module):
         # Adaptive Cross-Attention
         t2v_encoder_layer = T2V_TransformerEncoderLayer(d_model, nhead, dim_feedforward,
                                                 dropout, activation, normalize_before, self.args.num_dummies)
+        a2v_encoder_layer = T2V_TransformerEncoderLayer(d_model, nhead, dim_feedforward,
+                                                dropout, activation, normalize_before, 0) #num dummies=0 for audio
         encoder_norm = nn.LayerNorm(d_model) if normalize_before else None
         self.t2v_encoder = TransformerCATEEncoder(t2v_encoder_layer, args.t2v_layers, encoder_norm)
+        self.a2v_encoder = TransformerCATEEncoder(a2v_encoder_layer, args.a2v_layers, encoder_norm)
 
         ## Transformer Encoder
         encoder_layer = TransformerEncoderLayer(d_model, nhead, dim_feedforward,
@@ -90,17 +93,48 @@ class Transformer(nn.Module):
             vlen: actual video length
         Returns:
         """
+        #Input is like this
+        # src = torch.cat([src_vid, src_txt_dummy, src_aud], dim=1)  # (bsz, L_vid+L_txt+L_aud, d)
+        # mask = torch.cat([src_vid_mask, src_txt_mask_dummy, src_aud_mask], dim=1).bool()  # (bsz, L_vid+L_txt+L_aud)
+        # pos = torch.cat([pos_vid, pos_txt_dummy, pos_aud], dim=1)
         # flatten NxCxHxW to HWxNxC
         bs, l, d = src.shape 
-        src = src.permute(1, 0, 2)  # (L, batch_size, d)
-        pos_embed = pos_embed.permute(1, 0, 2)   # (L, batch_size, d)
-
-        t2v_src, attn_weights = self.t2v_encoder(src, src_key_padding_mask=mask, pos=pos_embed, video_length=video_length)
-
-        vid_fuse = t2v_src[:video_length]
+        #extract only vid and txt features for t2v
+        sequence_length_till_text = l - video_length
+        t2v_src = src[:, :sequence_length_till_text, :]
+        t2v_mask = mask[:, :sequence_length_till_text]
+        t2v_pos = pos_embed[:, :sequence_length_till_text, :]
+        #permute for transformer
+        t2v_src = t2v_src.permute(1, 0, 2)  # (L, batch_size, d)
+        t2v_pos = t2v_pos.permute(1, 0, 2)   # (L, batch_size, d)
+        # src = src.permute(1, 0, 2)  # (L, batch_size, d)
+        # pos_embed = pos_embed.permute(1, 0, 2)   # (L, batch_size, d)
+        print("SHAPE OF T2V SRC BEFORE ENCODER: ", t2v_src.shape)
+        print("SHAPE OF T2V POS BEFORE ENCODER: ", t2v_pos.shape)
+        print("SHAPE OF T2V MASK BEFORE ENCODER: ", t2v_mask.shape)
+        print("VIDEO LENGTH: ", video_length)
+        t2v_src, attn_weights = self.t2v_encoder(t2v_src, src_key_padding_mask=t2v_mask, pos=t2v_pos, video_length=video_length)
+        print("SHAPE OF ATTN WEIGHTS RETURNED FROM T2V ENCODER: ", attn_weights.shape)
+        print("SHAPE OF T2V SRC AFTER ENCODER: ", t2v_src.shape)
+        #extract only vid and aud features for a2v
+        vid_src = src[:, :video_length, :]
+        aud_src = src[:, sequence_length_till_text:, :]
+        vid_mask = mask[:, :video_length]
+        aud_mask = mask[:, sequence_length_till_text:]
+        vid_pos = pos_embed[:, :video_length, :]
+        aud_pos = pos_embed[:, sequence_length_till_text:, :]
+        a2v_src = torch.cat([vid_src, aud_src], dim=1)
+        a2v_mask = torch.cat([vid_mask, aud_mask], dim=1)
+        a2v_pos = torch.cat([vid_pos, aud_pos], dim=1)
+        #permute for transformer
+        a2v_src = a2v_src.permute(1, 0, 2)  # (L, batch_size, d)
+        a2v_pos = a2v_pos.permute(1, 0, 2)   # (L, batch_size, d)
+        a2v_src, _ = self.a2v_encoder(a2v_src, src_key_padding_mask=a2v_mask, pos=a2v_pos, video_length=video_length)
+        vid_fuse = a2v_src[:video_length]
         mask = mask[:, :video_length]
-        pos_embed = pos_embed[:video_length]
-        
+        pos_embed = pos_embed[:, :video_length, :]
+        # permute pos_embed for encoder
+        pos_embed = pos_embed.permute(1, 0, 2)   # (L, batch_size, d)
         vid_fuse = self.encoder(vid_fuse, src_key_padding_mask=mask, pos=pos_embed)  # (L, batch_size, d)
 
         vid_mem = vid_fuse.transpose(0, 1)
