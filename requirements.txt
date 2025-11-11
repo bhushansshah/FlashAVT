@@ -46,3 +46,6 @@ git+https://github.com/openai/CLIP.git
 ftfy==6.1.1
 regex==2023.12.25
 sentencepiece==0.1.99
+
+# Streamlit and web app dependencies
+streamlit>=1.28.0
